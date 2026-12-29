@@ -1,8 +1,0 @@
-{
-  "name": "@glittercowboy/gsd",
-  "version": "1.24.1",
-  "piConfig": {
-    "name": "gsd",
-    "configDir": ".gsd"
-  }
-}
