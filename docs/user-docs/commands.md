@@ -372,6 +372,7 @@ Use a local interactive terminal for Mac desktop tools. They’re unavailable in
 | Command | Description |
 |---------|-------------|
 | `/gsd cmux status` | Show cmux detection, prefs, and capabilities |
+| `/gsd cmux doctor [--json]` | Read-only, redacted compatibility diagnostics; optional copyable JSON |
 | `/gsd cmux on` | Enable cmux integration |
 | `/gsd cmux off` | Disable cmux integration |
 | `/gsd cmux notifications on/off` | Toggle cmux desktop notifications |
@@ -379,6 +380,22 @@ Use a local interactive terminal for Mac desktop tools. They’re unavailable in
 | `/gsd cmux splits on/off` | Toggle cmux visual subagent splits |
 | `/gsd cmux vault on/off` | Toggle optional Vault metadata and active-session registration (default off) |
 | `/gsd cmux resume on/off` | Allow cmux-trusted automatic restore for exact GSD sessions (default off) |
+
+### Read-only cmux doctor
+
+Run `/gsd cmux doctor` inside the intended cmux terminal when the integration
+looks enabled but certain features are unavailable. Use `/gsd cmux doctor --json`
+for a compact report without socket paths, workspace/surface IDs, arbitrary host
+strings or raw replies. It distinguishes missing caller context, socket/CLI
+detection, a disabled preference, failed or malformed capability replies and
+explicitly advertised methods. A disabled or unavailable integration does not
+query the capability socket.
+
+The doctor is diagnostic only: advertised methods are not proof that actions
+are permitted or work. The legacy notification, sidebar and split CLI paths
+are not exercised. It reports conditional resume-set advertisements separately
+for Vault and resume; it neither checks or changes Vault registration nor
+trusted-prefix/native approval settings. It never probes Computer Use.
 
 ### Exact GSD session restore
 

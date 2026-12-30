@@ -8,6 +8,7 @@ import {
   loadProjectGSDPreferences,
 } from "./preferences.js";
 import { ensurePreferencesFile, serializePreferencesToFrontmatter } from "./commands-prefs-wizard.js";
+import { buildCmuxDoctorReport, formatCmuxDoctorReport } from "../cmux/doctor.js";
 
 /**
  * Auto-enable cmux in project preferences when detected but never configured.
@@ -128,6 +129,16 @@ export async function handleCmux(args: string, ctx: ExtensionCommandContext): Pr
     return;
   }
 
+  if (trimmed === "doctor" || trimmed === "doctor --json") {
+    const { CmuxClient, resolveCmuxConfig } = await import("../cmux/index.js");
+    const preferences = loadEffectiveGSDPreferences(basePath)?.preferences;
+    const config = resolveCmuxConfig(preferences);
+    const client = new CmuxClient(config);
+    const report = buildCmuxDoctorReport(config, preferences?.cmux?.enabled, () => client.getCapabilities());
+    ctx.ui.notify(trimmed.endsWith("--json") ? JSON.stringify(report, null, 2) : formatCmuxDoctorReport(report), "info");
+    return;
+  }
+
   if (trimmed === "on") {
     if (!await ensureCmuxAvailableForEnable(ctx)) return;
     await writeProjectCmuxPreferences(ctx, (prefs) => {
@@ -184,7 +195,7 @@ export async function handleCmux(args: string, ctx: ExtensionCommandContext): Pr
   }
 
   ctx.ui.notify(
-    "Usage: /gsd cmux <status|on|off|notifications on|notifications off|sidebar on|sidebar off|splits on|splits off|browser on|browser off|vault on|vault off|resume on|resume off>",
+    "Usage: /gsd cmux <status|doctor [--json]|on|off|notifications on|notifications off|sidebar on|sidebar off|splits on|splits off|browser on|browser off|vault on|vault off|resume on|resume off>",
     "error",
   );
 }
