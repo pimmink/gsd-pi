@@ -8,6 +8,6 @@
   "provides": {
     "tools": ["subagent"],
     "commands": ["subagent"],
-    "hooks": ["session_shutdown"]
+    "hooks": ["session_start", "session_switch", "session_tree", "session_shutdown"]
   }
 }

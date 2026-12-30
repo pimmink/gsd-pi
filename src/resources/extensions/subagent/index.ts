@@ -22,7 +22,7 @@ import type { AgentToolResult } from "@gsd/pi-agent-core";
 import type { Message } from "@gsd/pi-ai";
 import { StringEnum, Type } from "@gsd/pi-ai";
 import { type ExtensionAPI, getMarkdownTheme, terminateProcessTree } from "@gsd/pi-coding-agent";
-import { Container, Markdown, Spacer, Text } from "@gsd/pi-tui";
+import { Container, Key, Markdown, Spacer, Text, matchesKey, truncateToWidth } from "@gsd/pi-tui";
 import { formatTokenCount } from "../shared/mod.js";
 import { getCurrentPhase } from "../shared/gsd-phase-state.js";
 import { recordDelegation } from "../shared/gsd-session-metadata.js";
@@ -75,6 +75,7 @@ import {
 	type SubagentRunStatus,
 } from "./run-store.js";
 import { scanPersistedSubagentRuns } from "./persisted-run-scan.js";
+import { ChildLifecyclePreview } from "./child-lifecycle-preview.js";
 
 export { buildSubagentProcessArgs } from "./launch.js";
 
@@ -1643,14 +1644,42 @@ export default function (pi: ExtensionAPI) {
 	}
 	if (isSubagentChildProcess()) return;
 
+	const lifecyclePreview = new ChildLifecyclePreview();
+	pi.on("session_start", () => lifecyclePreview.reset());
+	pi.on("session_switch", () => lifecyclePreview.reset());
+	pi.on("session_tree", () => lifecyclePreview.reset());
 	pi.on("session_shutdown", async () => {
+		lifecyclePreview.reset();
 		await stopLiveSubagents();
 	});
 
 	// /subagent command - list available agents
 	pi.registerCommand("subagent", {
-		description: "List available subagents",
-		handler: async (_args, ctx) => {
+		description: "List available subagents or explicitly preview local child lifecycle",
+		handler: async (args, ctx) => {
+			if (await lifecyclePreview.command(args, ctx, (runId) => new SubagentRunStore().get(runId), async (preview) => {
+				await ctx.ui.custom<void>((tui, _theme, _kb, done) => {
+					let offset = 0;
+					const pageSize = 6;
+					return {
+						render(width) {
+							if (!preview.current()) return ["Preview closed: owner changed.", "Esc / Enter to close"].map(line => truncateToWidth(line, width));
+							const rows = preview.rows ?? [];
+							return [preview.title, preview.message,
+								...rows.slice(offset, offset + pageSize).map(row => row.occurrenceId.slice(0, 12) + "  " + row.status),
+								...(rows.length > pageSize ? [`${offset + 1}–${Math.min(offset + pageSize, rows.length)} of ${rows.length} · ↑/↓ scroll`] : []),
+								"Esc / Enter to close"].map(line => truncateToWidth(line, width));
+						},
+						invalidate() {},
+						handleInput(data) {
+							if (matchesKey(data, Key.escape) || matchesKey(data, Key.enter) || !preview.current()) { done(); return; }
+							if (matchesKey(data, Key.down)) offset = Math.min(Math.max(0, (preview.rows?.length ?? 0) - pageSize), offset + 1);
+							if (matchesKey(data, Key.up)) offset = Math.max(0, offset - 1);
+							tui.requestRender();
+						},
+					};
+				}, { overlay:true, overlayOptions:{ width:"70%", maxHeight:"85%", anchor:"center" } });
+			})) return;
 			const discovery = discoverAgents(ctx.cwd, "both");
 			if (discovery.agents.length === 0) {
 				ctx.ui.notify("No agents found. Add .md files to ~/.gsd/agent/agents/ or .gsd/agents/", "warning");
@@ -1834,6 +1863,7 @@ export default function (pi: ExtensionAPI) {
 						? [params.task]
 						: [];
 			const dispatchId = crypto.randomUUID();
+			const previewFence = lifecyclePreview.capture(dispatchId, ctx);
 			const dispatchStartMs = Date.now();
 			// Detached completion can outlive a session switch. Only the original
 			// dispatch owner may receive the turn-starting notification.
@@ -1898,7 +1928,7 @@ export default function (pi: ExtensionAPI) {
 
 			const persistRunResults = (results: SingleResult[], completed = false): void => {
 				try {
-					runStore.update(dispatchId, (record) => {
+					const persisted = runStore.update(dispatchId, (record) => {
 						const children = [...record.children];
 						for (let index = 0; index < results.length; index++) {
 							const result = results[index];
@@ -1936,6 +1966,7 @@ export default function (pi: ExtensionAPI) {
 									: {}),
 						};
 					});
+					if (completed) lifecyclePreview.finalized(previewFence, ctx, persisted);
 				} catch {
 					// Persistence is observability; execution remains authoritative.
 				}
