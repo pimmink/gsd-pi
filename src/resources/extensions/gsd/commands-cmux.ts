@@ -157,6 +157,30 @@ export async function handleCmux(args: string, ctx: ExtensionCommandContext): Pr
   }
 
   const parts = trimmed.split(/\s+/);
+  if (parts[0] === "preview") {
+    const { localOrigin, previewEvidence } = await import("../cmux/preview-evidence.js");
+    const { stableSurfaceId, createOwnedReader, canInspectLocalCmux } = await import("../cmux/readonly-topology.js");
+    const admitted = () => canInspectLocalCmux(ctx);
+    if (!admitted()) {
+      ctx.ui.notify("cmux inspection requires an explicit local interactive desktop command.", "warning");
+      return;
+    }
+    if (parts.length !== 3 || !stableSurfaceId(parts[1]) || !localOrigin(parts[2])) {
+      ctx.ui.notify("Usage: /gsd cmux preview <browser-surface-UUID> <http(s)://127.0.0.1:port or http(s)://[::1]:port>", "error");
+      return;
+    }
+    const preferences = loadEffectiveGSDPreferences(basePath)?.preferences;
+    if (preferences?.cmux?.enabled !== true || preferences.cmux.browser !== true) {
+      ctx.ui.notify("cmux preview is disabled. Opt in with /gsd cmux browser on.", "warning");
+      return;
+    }
+    const { resolveCmuxConfig } = await import("../cmux/index.js");
+    const config = resolveCmuxConfig(preferences);
+    const read = createOwnedReader(config, () => ctx.sessionManager?.getSessionId() ?? "", admitted);
+    const evidence = previewEvidence(read(), parts[1], parts[2]);
+    ctx.ui.notify(JSON.stringify(evidence), evidence.status === "matched" ? "info" : "warning");
+    return;
+  }
   if (parts.length === 2 && ["notifications", "sidebar", "splits", "browser", "vault", "resume"].includes(parts[0]) && ["on", "off"].includes(parts[1])) {
     const feature = parts[0] as "notifications" | "sidebar" | "splits" | "browser" | "vault" | "resume";
     const enabled = parts[1] === "on";
@@ -175,7 +199,7 @@ export async function handleCmux(args: string, ctx: ExtensionCommandContext): Pr
     }
 
     const note = feature === "browser" && enabled
-      ? " Browser surfaces are still a follow-up path."
+      ? " Local preview metadata inspection is available via /gsd cmux preview; it does not navigate or prove visual UAT."
       : feature === "vault" && enabled
         ? " Vault discovery requires the one-time cmux agent registration described in the user docs."
         : "";
@@ -184,7 +208,7 @@ export async function handleCmux(args: string, ctx: ExtensionCommandContext): Pr
   }
 
   ctx.ui.notify(
-    "Usage: /gsd cmux <status|on|off|notifications on|notifications off|sidebar on|sidebar off|splits on|splits off|browser on|browser off|vault on|vault off|resume on|resume off>",
+    "Usage: /gsd cmux <status|on|off|notifications on|notifications off|sidebar on|sidebar off|splits on|splits off|browser on|browser off|preview <surface-UUID> <origin>|vault on|vault off|resume on|resume off>",
     "error",
   );
 }

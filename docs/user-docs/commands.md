@@ -377,8 +377,20 @@ Use a local interactive terminal for Mac desktop tools. They’re unavailable in
 | `/gsd cmux notifications on/off` | Toggle cmux desktop notifications |
 | `/gsd cmux sidebar on/off` | Toggle cmux sidebar metadata |
 | `/gsd cmux splits on/off` | Toggle cmux visual subagent splits |
+| `/gsd cmux browser on/off` | Opt into read-only local preview metadata |
+| `/gsd cmux preview <surface-UUID> <origin>` | Check an existing local browser surface in your caller workspace without moving or focusing it |
 | `/gsd cmux vault on/off` | Toggle optional Vault metadata and active-session registration (default off) |
 | `/gsd cmux resume on/off` | Allow cmux-trusted automatic restore for exact GSD sessions (default off) |
+
+The preview command accepts canonical HTTP(S) literal loopback origins only
+(`127.0.0.1` or `[::1]`). Explicitly select a browser surface that is already
+open in your caller workspace; use the UUID from the scoped cmux tree, not
+a mutable numbered ref. It reports whether its current origin matches, without
+returning page addresses, titles, DOM, screenshots or cookies. This is a
+metadata-only observation; it is **not** a browser UAT assertion and does not
+replace GSD's browser verification gate. It cannot start a server, open a page,
+navigate or act on a site. Missing or incompatible cmux is reported as unavailable. Local interactive desktop
+commands only: RPC, print/headless, child workers and remote SSH contexts are refused.
 
 ### Exact GSD session restore
 
