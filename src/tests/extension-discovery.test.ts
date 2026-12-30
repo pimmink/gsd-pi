@@ -4,7 +4,7 @@
 import test, { describe } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import { resolveExtensionEntries, discoverExtensionEntryPaths, mergeExtensionEntryPaths } from '../extension-discovery.ts'
 
@@ -98,8 +98,11 @@ describe('discoverExtensionEntryPaths', () => {
   })
 
   test('skips library directories with pi: {} opt-out', (t) => {
-    const root = makeTempDir()
-    t.after(() => rmSync(root, { recursive: true, force: true }));
+    // Parent paths may contain the library name (e.g. a user or CI workspace).
+    const parent = makeTempDir()
+    t.after(() => rmSync(parent, { recursive: true, force: true }));
+    const root = join(parent, 'cmux-parent')
+    mkdirSync(root)
     // Real extension
     const extDir = join(root, 'my-ext')
     mkdirSync(extDir)
@@ -113,8 +116,7 @@ describe('discoverExtensionEntryPaths', () => {
 
     const paths = discoverExtensionEntryPaths(root)
     assert.equal(paths.length, 1, 'should discover my-ext but skip cmux')
-    assert.ok(paths[0].includes('my-ext'))
-    assert.ok(!paths.some(p => p.includes('cmux')), 'cmux should not be discovered')
+    assert.deepEqual(paths.map(path => relative(root, path)), [join('my-ext', 'index.js')], 'only the real extension entry should be discovered')
   })
 })
 
