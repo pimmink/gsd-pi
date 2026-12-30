@@ -122,6 +122,11 @@ async function ensureCmuxAvailableForEnable(ctx: ExtensionCommandContext): Promi
 
 export async function handleCmux(args: string, ctx: ExtensionCommandContext): Promise<void> {
   const trimmed = args.trim();
+  if (trimmed === "inbox local-review") {
+    const { reviewManualHandoff } = await import("../cmux/local-handoff-review.js");
+    await reviewManualHandoff(ctx);
+    return;
+  }
   const basePath = ctx.sessionManager?.getCwd() ?? ctx.cwd;
   if (!trimmed || trimmed === "status") {
     ctx.ui.notify(await formatCmuxStatus(basePath), "info");
@@ -184,7 +189,7 @@ export async function handleCmux(args: string, ctx: ExtensionCommandContext): Pr
   }
 
   ctx.ui.notify(
-    "Usage: /gsd cmux <status|on|off|notifications on|notifications off|sidebar on|sidebar off|splits on|splits off|browser on|browser off|vault on|vault off|resume on|resume off>",
+    "Usage: /gsd cmux <status|on|off|notifications on|notifications off|sidebar on|sidebar off|splits on|splits off|browser on|browser off|vault on|vault off|resume on|resume off|inbox local-review>",
     "error",
   );
 }

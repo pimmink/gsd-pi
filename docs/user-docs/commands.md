@@ -379,6 +379,26 @@ Use a local interactive terminal for Mac desktop tools. They’re unavailable in
 | `/gsd cmux splits on/off` | Toggle cmux visual subagent splits |
 | `/gsd cmux vault on/off` | Toggle optional Vault metadata and active-session registration (default off) |
 | `/gsd cmux resume on/off` | Allow cmux-trusted automatic restore for exact GSD sessions (default off) |
+| `/gsd cmux inbox local-review` | Manually review a shared local handoff text file without starting an agent turn |
+
+### Manually review a local handoff
+
+The local-review command does not connect to cmux Agent Messages or register a
+recipient-owned inbox. It can be used without cmux. When the native GSD terminal
+is idle, press `y` in the confirmation screen and enter the absolute path of one
+regular UTF-8 `.handoff.txt` or `.handoff.md` file deliberately shared with you.
+The file must be owned by your local account, not group/world writable, and no
+larger than 32 KiB. Only the selected file is read; the final symlink and special
+files are refused. This preview is available on macOS and Linux, not RPC,
+headless, SSH, worker, or child sessions. Active TUI debug/write-log environment
+settings also refuse review. Use non-confidential artifacts only: terminal
+recorders or external screen capture are outside this command’s control.
+
+Use arrow keys/Page Up/Page Down to review its untrusted plain text, or Escape
+to close. The preview does not accept, acknowledge, execute or send the text
+to your agent, and does not discover other files. File ownership is not proof
+of the sender's identity. Native recipient-owned cmux reading is a separate
+host capability, not implemented by this command.
 
 ### Exact GSD session restore
 
