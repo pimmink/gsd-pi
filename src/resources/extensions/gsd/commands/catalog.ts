@@ -83,7 +83,7 @@ export const TOP_LEVEL_SUBCOMMANDS: readonly GsdCommandDefinition[] = [
   { cmd: "new-milestone", desc: "Create a milestone from a specification document (headless)" },
   { cmd: "new-project", desc: "Bootstrap a new project (use --deep for staged project-level discovery)" },
   { cmd: "parallel", desc: "Parallel milestone orchestration (start, status, stop, merge, watch)" },
-  { cmd: "cmux", desc: "Manage cmux integration (status, sidebar, notifications, splits, vault)" },
+  { cmd: "cmux", desc: "Manage cmux integration (status, doctor, sidebar, notifications, splits, vault)" },
   { cmd: "park", desc: "Park a milestone — skip without deleting" },
   { cmd: "unpark", desc: "Reactivate a parked milestone" },
   { cmd: "discard", desc: "Permanently discard one milestone (with confirmation)" },
@@ -473,6 +473,7 @@ export function getGsdArgumentCompletions(prefix: string) {
     if (parts.length <= 2) {
       return filterOptions(subcommand, [
         { cmd: "status", desc: "Show cmux detection, prefs, and capabilities" },
+        { cmd: "doctor", desc: "Read-only redacted cmux compatibility diagnostics (optional --json)" },
         { cmd: "on", desc: "Enable cmux integration" },
         { cmd: "off", desc: "Disable cmux integration" },
         { cmd: "notifications", desc: "Toggle cmux desktop notifications" },

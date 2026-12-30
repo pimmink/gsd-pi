@@ -13,6 +13,7 @@ import {
   detectCmuxEnvironment,
   markCmuxPromptShown,
   resetCmuxPromptState,
+  setCmuxCliAvailabilityForTests,
   resolveCmuxConfig,
   shouldPromptToEnableCmux,
 } from "../../cmux/index.ts";
@@ -224,6 +225,62 @@ describe("autoEnableCmuxPreferences", () => {
     assert.match(content, /vault: true/);
     await handleCmux("status", ctx);
     assert.match(notices.at(-1)!, /vault=off/);
+  });
+
+  test("doctor routes through a single read-only capabilities query and preserves preferences", { skip: process.platform === "win32" }, async (t) => {
+    const prefsPath = path.join(tmp, ".gsd", "preferences.md");
+    const originalContent = "---\nversion: 1\ncmux:\n  enabled: true\n  vault: true\n  resume: true\n---\n";
+    fs.writeFileSync(prefsPath, originalContent);
+    const originalEnv = process.env;
+    const bin = path.join(tmp, "bin");
+    const home = path.join(tmp, "isolated-home");
+    const socket = path.join(tmp, "private-cmux.sock");
+    const calls = path.join(bin, "calls.jsonl");
+    fs.mkdirSync(bin);
+    fs.mkdirSync(home);
+    fs.writeFileSync(socket, "");
+    const fakeCli = path.join(bin, "cmux");
+    fs.writeFileSync(fakeCli, [
+      "#!/usr/bin/env node",
+      "const fs = require('node:fs');",
+      `fs.appendFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)) + '\\n');`,
+      "console.log(JSON.stringify({version:2,access_mode:'automation',methods:['surface.resume.conditional_set.v1']}));",
+    ].join("\n"));
+    fs.chmodSync(fakeCli, 0o755);
+    process.env = {
+      ...process.env, GSD_HOME: home, PATH: `${bin}${path.delimiter}${originalEnv.PATH ?? ""}`,
+      CMUX_WORKSPACE_ID: "private-workspace", CMUX_SURFACE_ID: "private-surface",
+      CMUX_SOCKET_PATH: socket, GSD_CMUX_VAULT: undefined, GSD_CMUX_RESUME: undefined,
+    };
+    setCmuxCliAvailabilityForTests(true);
+    clearGSDPreferencesCache();
+    t.after(() => {
+      process.env = originalEnv;
+      setCmuxCliAvailabilityForTests(null);
+      clearGSDPreferencesCache();
+    });
+    const notices: string[] = [];
+    const ctx = {
+      cwd: tmp,
+      ui: { notify: (message: string) => notices.push(message) },
+      waitForIdle: async () => assert.fail("doctor must not wait for reload"),
+      reload: async () => assert.fail("doctor must not reload"),
+    } as any;
+    await handleCmux("doctor --json", ctx);
+    const report = JSON.parse(notices.at(-1)!);
+    assert.equal(report.features.vault, "cas-advertised");
+    assert.equal(report.features.resume, "cas-advertised");
+    assert.doesNotMatch(notices.at(-1)!, /private-workspace|private-surface|private-cmux\.sock/);
+    assert.equal(fs.readFileSync(calls, "utf8").trim(), JSON.stringify(["capabilities", "--json"]));
+    assert.equal(fs.readFileSync(prefsPath, "utf8"), originalContent);
+
+    const disabledContent = originalContent.replace("enabled: true", "enabled: false");
+    fs.writeFileSync(prefsPath, disabledContent);
+    clearGSDPreferencesCache();
+    await handleCmux("doctor --json", ctx);
+    assert.equal(JSON.parse(notices.at(-1)!).capabilityProbe.status, "skipped-disabled");
+    assert.equal(fs.readFileSync(calls, "utf8").trim(), JSON.stringify(["capabilities", "--json"]));
+    assert.equal(fs.readFileSync(prefsPath, "utf8"), disabledContent);
   });
 
   test("resume toggle is independent from Vault and remains opt-in", async (t) => {
