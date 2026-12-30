@@ -379,8 +379,17 @@ Use a local interactive terminal for Mac desktop tools. They’re unavailable in
 | `/gsd cmux splits on/off` | Toggle cmux visual subagent splits |
 | `/gsd cmux browser on/off` | Opt into read-only local preview metadata |
 | `/gsd cmux preview <surface-UUID> <origin>` | Check an existing local browser surface in your caller workspace without moving or focusing it |
+| `/gsd cmux layout plan preview [browser-UUID]` | Dry-run a reusable preview role |
+| `/gsd cmux layout plan review [terminal-UUID] [browser-UUID]` | Dry-run reusable review roles |
 | `/gsd cmux vault on/off` | Toggle optional Vault metadata and active-session registration (default off) |
 | `/gsd cmux resume on/off` | Allow cmux-trusted automatic restore for exact GSD sessions (default off) |
+
+Layout planning uses the existing opt-in splits preference, but is read-only.
+Bindings are explicit current UUIDs; the implicit GSD caller is preserved.
+Browser role bindings must be at a canonical literal loopback origin.
+The same input and same observed topology produce the same plan. A missing
+or wrong-type binding remains missing; no automatic layout creation, relocation,
+focus, input injection, server or worker execution occurs.
 
 The preview command accepts canonical HTTP(S) literal loopback origins only
 (`127.0.0.1` or `[::1]`). Explicitly select a browser surface that is already

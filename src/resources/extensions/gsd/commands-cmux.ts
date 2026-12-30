@@ -157,6 +157,33 @@ export async function handleCmux(args: string, ctx: ExtensionCommandContext): Pr
   }
 
   const parts = trimmed.split(/\s+/);
+  if (parts[0] === "layout") {
+    const { planLayout } = await import("../cmux/layout-plan.js");
+    const { stableSurfaceId, createOwnedReader, canInspectLocalCmux } = await import("../cmux/readonly-topology.js");
+    const admitted = () => canInspectLocalCmux(ctx);
+    if (!admitted()) {
+      ctx.ui.notify("cmux inspection requires an explicit local interactive desktop command.", "warning");
+      return;
+    }
+    const name = parts[2];
+    const bindings = parts.slice(3);
+    if (parts[1] !== "plan" || (name !== "preview" && name !== "review") ||
+        bindings.length > (name === "preview" ? 1 : 2) || bindings.some(id => !stableSurfaceId(id))) {
+      ctx.ui.notify("Usage: /gsd cmux layout plan preview [browser-UUID] | review [terminal-UUID] [browser-UUID]", "error");
+      return;
+    }
+    const preferences = loadEffectiveGSDPreferences(basePath)?.preferences;
+    if (preferences?.cmux?.enabled !== true || preferences.cmux.splits !== true) {
+      ctx.ui.notify("cmux layout planning is disabled. Opt in with /gsd cmux splits on.", "warning");
+      return;
+    }
+    const { resolveCmuxConfig } = await import("../cmux/index.js");
+    const config = resolveCmuxConfig(preferences);
+    const read = createOwnedReader(config, () => ctx.sessionManager?.getSessionId() ?? "", admitted);
+    const plan = planLayout(read(), name, bindings);
+    ctx.ui.notify(JSON.stringify(plan), plan.status === "ready" ? "info" : "warning");
+    return;
+  }
   if (parts[0] === "preview") {
     const { localOrigin, previewEvidence } = await import("../cmux/preview-evidence.js");
     const { stableSurfaceId, createOwnedReader, canInspectLocalCmux } = await import("../cmux/readonly-topology.js");
@@ -208,7 +235,7 @@ export async function handleCmux(args: string, ctx: ExtensionCommandContext): Pr
   }
 
   ctx.ui.notify(
-    "Usage: /gsd cmux <status|on|off|notifications on|notifications off|sidebar on|sidebar off|splits on|splits off|browser on|browser off|preview <surface-UUID> <origin>|vault on|vault off|resume on|resume off>",
+    "Usage: /gsd cmux <status|on|off|notifications on|notifications off|sidebar on|sidebar off|splits on|splits off|browser on|browser off|preview <surface-UUID> <origin>|layout plan <preview|review> [UUIDs]|vault on|vault off|resume on|resume off>",
     "error",
   );
 }
