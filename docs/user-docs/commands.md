@@ -672,6 +672,15 @@ fallback. If an external integration took ownership, GSD will not erase it.
 | Command | Description |
 |---------|-------------|
 | `/subagent` | List available user and project subagents. Run records, status checks, and follow-up resume are handled through the `subagent` tool; see [Subagents](./subagents.md). |
+| `/subagent feed-preview on/off` | Enable or disable the optional local child-lifecycle preview for future runs in the current interactive session. |
+| `/subagent feed-preview` | View the latest eligible finalized run's persisted child statuses and opaque slot IDs. |
+
+The lifecycle preview is a local TUI diagnostic, disabled by default. It does
+not need cmux, publish to Feed, change notifications or start an agent turn.
+Enable it before dispatching a child; it does not scan historical runs.
+Changing or closing sessions clears the opt-in and invalidates prior
+references. RPC, headless and nonlocal contexts do not expose the preview.
+The display is a persisted status snapshot, not an immutable event history.
 
 ## GitHub Sync
 
