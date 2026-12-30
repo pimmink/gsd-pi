@@ -480,7 +480,13 @@ export function getGsdArgumentCompletions(prefix: string) {
         { cmd: "splits", desc: "Toggle cmux visual subagent splits" },
         { cmd: "vault", desc: "Toggle optional cmux Vault session metadata" },
         { cmd: "browser", desc: "Toggle future browser integration flag" },
+        { cmd: "inbox", desc: "Explicit local review of a manually shared handoff file" },
       ], "cmux");
+    }
+    if (parts.length <= 3 && subcommand === "inbox") {
+      return filterOptions(third, [
+        { cmd: "local-review", desc: "Choose one handoff file in the local terminal (read-only)" },
+      ], "cmux inbox");
     }
     if (parts.length <= 3 && ["notifications", "sidebar", "splits", "browser", "vault"].includes(subcommand)) {
       return filterOptions(third, [
