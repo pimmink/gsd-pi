@@ -154,7 +154,7 @@ test("intent is distinct; flags, JSON, extra callbacks and fabricated grants are
   assert.equal((await Reflect.apply(attendSameMachineCoordinationMaintenance, undefined, [{ get projectDir() { called = true; return "/tmp/fixture"; } }])).status, "refused");
   assert.equal(called, false);
 });
-test("legacy hostname-mismatch route refuses; complete review includes every peer, including reused PID", { skip: NATIVE_SKIP }, t => {
+test("legacy hostname-mismatch route refuses; complete review includes every peer, including reused PID", { skip: NATIVE_SKIP }, async t => {
   const f = fixture(t);
   const host = openCoordinationMaintenanceHost({ projectDir: f.root });
   try {
@@ -162,7 +162,22 @@ test("legacy hostname-mismatch route refuses; complete review includes every pee
       witness: { ownerPid: f.pid, ownerStartedAt: f.stamp(4000), ownerHeartbeatAt: f.stamp(1000), leaseAcquiredAt: f.stamp(3000), leaseExpiresAt: f.stamp(2000) } }).status, "refused");
   } finally { host.close(); }
   const snapshot = f.snapshot();
+  // The reused-PID success fixture names this very process. On a fast runner
+  // Darwin's coarse start-time upper bound may not have elapsed yet. Wait for
+  // that observed bound, then acquire fresh native facts; never weaken proof.
+  const initial = collectNativeSameMachineFacts([f.pid, process.pid]);
+  const reused = initial.pids.find(entry => entry.pid === process.pid);
+  assert.ok(reused && reused.state === "present");
+  const upper = reused.startedUpperBoundMs;
+  assert.ok(typeof upper === "number" && Number.isSafeInteger(upper));
+  const remainingMs = upper - initial.boot.observedAtMs;
+  if (remainingMs >= 0) {
+    assert.ok(remainingMs <= 1000, "coarse PID birth bound unexpectedly exceeds its one-second resolution");
+    await new Promise(resolve => setTimeout(resolve, remainingMs + 1));
+  }
   const facts = collectNativeSameMachineFacts([f.pid, process.pid]);
+  assert.ok(sameNativeMachineFacts(initial, facts), "fixture identity must stay unchanged while waiting");
+  assert.ok(facts.boot.observedAtMs > upper, "coarse birth upper bound must have strictly elapsed");
   const proof = maintenanceReviewProof(snapshot, facts, facts.boot.observedAtMs);
   assert.equal(snapshot.workers.length, 3);
   assert.deepEqual(proof.counts, { legacyAbsent: 1, attestedAbsent: 1, attestedReused: 1 });
